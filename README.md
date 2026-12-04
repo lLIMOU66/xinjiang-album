@@ -10,13 +10,14 @@
 
 ## 它长什么样
 
-- 首页：行程目录、地图、时间轴、关于
-- 相册页：按分类分段，照片和视频混排
-- 手机端拼贴：大中小三种尺寸错落分布，不是规整的网格
+- 总站：行程目录网格、中国轮廓地图（可缩放 / 拖拽平移）、时间轴、地点列表
+- 相册页：按分类分段，照片和视频分网格展示；只有一个分类的行程点进去直达照片界面，不再多一层卡片
+- 网格：统一 4:3 格子容器，横图竖图 cover 填充，整齐的相册网格；桌面 4 列，平板 3 列，手机窄间距 4 列
+- 封面：卡片和详情头图加载 2048 高清版，缺高清自动回退缩略图
 - 视频：1080p，点开就能播，能拖进度条
 - 底部：给作者点个赞、留给作者的话
 
-照片和视频的规格都是为"手机上看得舒服"调的：照片长边 1600 的 WebP，视频 1080p / CRF 26。
+照片长边 1600 的 WebP（封面另存 2048 高清版到 `assets/hd/`），视频 1080p / CRF 26。
 
 ---
 
@@ -85,19 +86,21 @@ wrangler pages deploy . --project-name 你的项目名
 
 ```
 .
-├── index.html / album.html     首页 + 相册页
-├── style.css / theme.css       样式（含手机端拼贴布局）
-├── album.js / home.js          前端逻辑
+├── index.html / album.html     总站目录 + 相册页
+├── style.css / theme.css       样式（含响应式网格、地图控件）
+├── album.js / home.js          前端逻辑（画廊/视频网格、单条目直达、地图缩放平移）
 ├── config.js                   CDN 地址配置（一般不用改）
 ├── data.js                     所有行程数据（由脚本生成）
+├── assets/china-map.js         地图轮廓示意数据（代码化，非素材）
 ├── functions/
 │   ├── media/video/[[path]].js Cloudinary 视频代理（国内能看的关键）
-│   └── api/like.js             点赞接口
+│   ├── api/like.js             点赞接口
 │   └── api/messages.js         留言接口
 ├── tools/
 │   ├── build_site.py           构建流水线（scan/photos/videos/posters/data/verify）
 │   ├── upload_cloudinary.py    大视频上传
-│   ├── serve.py                本地预览（支持视频拖动进度条）
+│   ├── serve.py                 本地预览（支持视频拖动进度条）
+│   ├── verify_links.py         全量校验 data.js 素材引用是否缺失
 │   └── site.config.example.json
 ├── docs/                       搭建指南（踩过的坑都在里面）
 ├── AGENTS.md                   给 AI 看的执行说明书

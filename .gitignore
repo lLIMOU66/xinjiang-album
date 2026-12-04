@@ -1,9 +1,17 @@
 # 素材：不进仓库（体积大 + 隐私）
-# 注意这里必须写 /media/ 和 /assets/：
+# 注意规则写 /media/*、/assets/*（只忽略目录内容，保留目录本身）：
 #   如果只写 media/，会把 functions/media/ 这个目录也一起忽略掉，
 #   结果最关键的视频代理脚本 functions/media/video/[[path]].js 根本没被提交。
-/media/
-/assets/
+/media/*
+/assets/*
+# 地图轮廓是代码化的示意数据（非素材），需要进仓库
+!/assets/china-map.js
+
+# 本地排查 / 预览截图，不进仓库
+diag.js
+preview/
+归类对照表.jpg
+归类结果.md
 
 # 构建产物 / 中间文件
 tools/out/
