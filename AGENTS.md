@@ -247,9 +247,14 @@ wrangler pages deploy . --project-name 你的项目名
 
 ## 交付前自查清单
 
-- [ ] `python tools/build_site.py verify` 通过，0 个缺失引用
+- [ ] `python tools/build_site.py verify` 通过；再跑 `python tools/verify_links.py`，0 个缺失引用（历史已删素材的死引用单独标注）
 - [ ] `data.js` 无 BOM
 - [ ] `wrangler.toml` 里 KV id 和 Cloudinary 云名都是用户自己的
+- [ ] 地图：按钮 / 滚轮缩放、拖拽平移可用；密集点位标签不叠成一团；点位显示到达日期
+- [ ] 单条目行程点进去直达照片界面，没有空二级卡片和多余返回按钮
+- [ ] 封面高清能加载，缺高清时回退缩略图不破图
 - [ ] 线上地址在手机 4G 下能正常打开（不要在 WiFi 下测完就交付）
 - [ ] 点赞、留言两条功能各测一次
 - [ ] 告诉用户：以后加素材只要重跑 `photos → videos → posters → data → deploy`
+
+> 前端布局、容器规格、地图交互和本轮问题修复记录见 [`docs/旅行相册网站搭建指南.md`](docs/旅行相册网站搭建指南.md) 第七节。
