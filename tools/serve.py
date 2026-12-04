@@ -1,98 +1,94 @@
 # -*- coding: utf-8 -*-
-"""
-本地预览服务器：python tools/serve.py
+"""本地预览服务：支持 Range 请求（python -m http.server 不支持，视频会卡在 0:00）。
 
-比 python -m http.server 强的地方：
-浏览器播放视频时会发 Range 请求，标准库的 http.server 不支持 Range，
-结果就是本地预览时视频一直转圈或者直接黑屏。这里补上了 206 Partial Content。
+用法： python tools/serve.py 8899
 """
-
 import os
-import posixpath
 import re
 import sys
-import http.server
-import socketserver
-import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("PORT", "8000"))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8899
 
-EXTRA_TYPES = {
-    ".webp": "image/webp",
-    ".mp4": "video/mp4",
-    ".m4v": "video/mp4",
-    ".mov": "video/quicktime",
-    ".webm": "video/webm",
+CTYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
-    ".toml": "text/plain; charset=utf-8",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".mp4": "video/mp4",
+    ".mp3": "audio/mpeg",
+    ".svg": "image/svg+xml",
 }
 
 
-class Handler(http.server.SimpleHTTPRequestHandler):
-    def guess_type(self, path):
-        ext = posixpath.splitext(path)[1].lower()
-        if ext in EXTRA_TYPES:
-            return EXTRA_TYPES[ext]
-        return super().guess_type(path)
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
 
-    def send_head(self):
-        range_header = self.headers.get("Range")
-        if not range_header:
-            return super().send_head()
+    def log_message(self, fmt, *args):
+        pass
 
-        path = self.translate_path(self.path)
+    def do_HEAD(self):
+        self._send(head_only=True)
+
+    def do_GET(self):
+        self._send(head_only=False)
+
+    def _send(self, head_only=False):
+        path = self.path.split("?")[0].split("#")[0]
+        path = os.path.normpath(os.path.join(ROOT, path.lstrip("/")))
+        if not os.path.abspath(path).startswith(os.path.abspath(ROOT)):
+            self.send_error(403)                                    # 越界访问直接拒绝
+            return
+        if os.path.isdir(path):
+            path = os.path.join(path, "index.html")
         if not os.path.isfile(path):
-            return super().send_head()
+            self.send_error(404)
+            return
 
         size = os.path.getsize(path)
-        m = re.match(r"bytes=(\d*)-(\d*)", range_header)
-        if not m:
-            return super().send_head()
+        ctype = CTYPES.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
+        rng = self.headers.get("Range")
+        start, end = 0, size - 1
+        partial = False
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                if m.group(1):
+                    start = int(m.group(1))
+                    if m.group(2):
+                        end = min(int(m.group(2)), size - 1)
+                elif m.group(2):
+                    start = max(0, size - int(m.group(2)))
+                if start <= end:
+                    partial = True
 
-        start = int(m.group(1)) if m.group(1) else 0
-        end = int(m.group(2)) if m.group(2) else size - 1
-        end = min(end, size - 1)
-        if start > end:
-            self.send_error(416)
-            return None
-
-        self.send_response(206)
-        self.send_header("Content-Type", self.guess_type(path))
+        length = end - start + 1
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
-        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "no-cache")
+        if partial:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
         self.end_headers()
-
-        f = open(path, "rb")
-        f.seek(start)
-        self._remaining = end - start + 1
-        return f
-
-    def copyfile(self, source, outputfile):
-        remaining = getattr(self, "_remaining", None)
-        if remaining is None:
-            return super().copyfile(source, outputfile)
-        buf = 64 * 1024
-        while remaining > 0:
-            chunk = source.read(min(buf, remaining))
-            if not chunk:
-                break
-            outputfile.write(chunk)
-            remaining -= len(chunk)
-
-    def end_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        super().end_headers()
+        if head_only:
+            return
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = length
+            while left > 0:
+                chunk = f.read(min(262144, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
 
 
 if __name__ == "__main__":
-    os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", PORT), Handler) as httpd:
-        print("本地预览： http://localhost:%d" % PORT)
-        print("按 Ctrl+C 停止")
-        try:
-            httpd.serve_forever()
-        except KeyboardInterrupt:
-            pass
+    print("serving %s at http://127.0.0.1:%d" % (ROOT, PORT))
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

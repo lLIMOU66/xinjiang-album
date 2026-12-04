@@ -1,0 +1,16 @@
+# 大体积媒体长缓存：文件名带序号，重新构建产物会变名；SWR 兜底
+/assets/*
+  Cache-Control: public, max-age=31536000, stale-while-revalidate=604800
+
+/media/*
+  Cache-Control: public, max-age=31536000, stale-while-revalidate=604800
+
+# 入口与脚本：每次使用前必须向服务器验证（内容没变返回 304，几乎零流量；改版立即生效）
+/*.html
+  Cache-Control: no-cache, must-revalidate
+
+/*.js
+  Cache-Control: no-cache, must-revalidate
+
+/*.css
+  Cache-Control: no-cache, must-revalidate
