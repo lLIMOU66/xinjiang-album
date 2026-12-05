@@ -326,10 +326,13 @@ body::before {
   .tc-period { right: 12px; top: 12px; font-size: 8.5px; }
   .tc-name { left: 12px; right: 12px; bottom: 10px; font-size: clamp(17px, 4.6vw, 22px); }
   .tc-sub { margin-top: 0; font-size: 11.5px; }
-  .tc-blurb { margin-top: 8px; font-size: 11px; line-height: 1.6; }
+  .tc-blurb { margin-top: 8px; font-size: 11px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; }
   .tc-foot { flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 12px; padding-top: 10px; font-size: 11px; }
   .tc-counts { font-size: 9px; white-space: normal; }
-  .map-list { gap: 10px; }
+  .map-list { flex-direction: row; overflow-x: auto; gap: 10px; padding-bottom: 6px; }
+  .ml-item { flex: 0 0 auto; min-width: 136px; padding: 10px 12px; }
+  .ml-route { display: none; }
+  .ml-top { flex-direction: column; gap: 4px; }
   .tl::before { left: 4px; }
   .tl-item { grid-template-columns: 1fr; padding: 20px 0 0 24px; }
   .tl-year { padding-top: 0; margin-bottom: 6px; }
