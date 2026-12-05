@@ -431,7 +431,7 @@ i { font-style: normal; }
   .gallery .g, .videos .v { border-radius: 6px; }
   .gallery .g .ph, .videos .v .ph { border-radius: 6px; }
   .detail-body { padding-left: 10px; padding-right: 10px; }
-  .videos .v .dur { left: 6px; bottom: 6px; font-size: 10px; font-weight: 500; letter-spacing: .01em; }
+  .videos .v .dur { left: 5px; bottom: 5px; font-size: 9px; font-weight: 500; letter-spacing: .01em; }
   .stats { grid-template-columns: 1fr; }
   .stats { gap: 22px; }
   .colophon { grid-template-columns: 1fr; gap: 20px; }

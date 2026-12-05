@@ -160,12 +160,11 @@
       '<div class="tc-media">' +
       mediaHtml +
       '<span class="tc-badge">' + pad2(i + 1) + "</span>" +
+      '<span class="tc-period">' + (t.period || "") + "</span>" +
+      '<h3 class="tc-name">' + (t.name || "") + "</h3>" +
       '<span class="tc-go">进入相册 ↗</span>' +
       "</div>" +
       '<div class="tc-body">' +
-      '<div class="tc-top"><span class="tc-no">NO. ' + pad2(i + 1) + " / " + pad2(TRIPS.length) + "</span>" +
-      '<span class="tc-period">' + (t.period || "") + "</span></div>" +
-      '<h3 class="tc-name">' + (t.name || "") + "</h3>" +
       '<p class="tc-sub">' + (t.subtitle || "") + "</p>" +
       (t.blurb ? '<p class="tc-blurb">' + t.blurb + "</p>" : "") +
       '<div class="tc-foot"><span class="tc-place">' + (t.place || "") + "</span>" +
