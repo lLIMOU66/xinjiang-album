@@ -426,8 +426,8 @@ i { font-style: normal; }
   .grid { grid-template-columns: 1fr; gap: 40px; }
   .card, .card[data-span="5"], .card[data-span="6"], .card[data-span="7"], .card[data-span="8"] { grid-column: span 1; }
   .card-view { display: none; }
-  /* 手机：照片/视频四列网格，横竖交错，对齐系统相册 */
-  .gallery, .videos { grid-template-columns: repeat(4, 1fr); column-gap: 7px; row-gap: 12px; }
+  /* 手机：照片/视频三列网格，横竖交错，对齐系统相册 */
+  .gallery, .videos { grid-template-columns: repeat(3, 1fr); column-gap: 7px; row-gap: 12px; }
   .gallery .g, .videos .v { border-radius: 6px; }
   .gallery .g .ph, .videos .v .ph { border-radius: 6px; }
   .detail-body { padding-left: 10px; padding-right: 10px; }
