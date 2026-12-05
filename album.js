@@ -314,7 +314,13 @@
   var detailOpen = false;
   var currentEntry = null;
 
-  var GALLERY_STEP = 9;
+  var GALLERY_ROWS = 10;
+  function colsOf(el) {
+    if (!el) return 4;
+    var t = getComputedStyle(el).gridTemplateColumns || "";
+    var n = (t.split(" ").filter(Boolean)).length;
+    return n > 0 ? n : 4;
+  }
 
   function openDetail(id, thumbImg) {
     var e = null;
@@ -358,8 +364,7 @@
     // 更多照片（折叠懒加载）
     if (n) {
       html += '<div class="more-head"><h4>更多照片</h4><span class="n">共 ' + n + " 张</span></div>" +
-        '<div class="gallery" id="gallery"></div>' +
-        (n > GALLERY_STEP ? '<button class="more-btn" id="moreBtn" type="button">查看更多（' + (n - GALLERY_STEP) + '）</button>' : "");
+        '<div class="gallery" id="gallery"></div>';
     } else if (!v) {
       html += '<div class="detail-empty">这一天没有照片。</div>';
     }
@@ -376,10 +381,7 @@
     // 视频（详情内，poster + 点击加载）
     if (v) {
       html += '<div class="more-head"><h4>视频</h4><span class="n">' + v + ' 段</span></div>' +
-        '<div class="videos">' + e.videos.map(function (c, k) {
-          return '<div class="v" data-k="' + k + '"><div class="ph"><img loading="lazy" src="' + m(c.poster, W_THUMB()) + '" alt="" /><span class="play"></span>' +
-            (c.dur ? '<span class="dur">' + fmtDur(c.dur) + "</span>" : "") + "</div></div>";
-        }).join("") + "</div>";
+        '<div class="videos" id="videoGrid"></div>';
     }
 
     detailBody.innerHTML = html;
@@ -404,29 +406,73 @@
         tagAll(gEl);
         shown = Math.min(count, galleryList.length);
       }
-      renderBatch(GALLERY_STEP);
-      var mb = $("#moreBtn");
-      if (mb) { if (!reduced) setupMagnetic(mb); mb.addEventListener("click", function () {
-        renderBatch(shown + GALLERY_STEP);
-        if (shown >= galleryList.length) mb.remove();
-        else mb.textContent = "查看更多（" + (galleryList.length - shown) + "）";
-      }); }
+      var gStep = GALLERY_ROWS * colsOf(gEl);
+      renderBatch(gStep);
+      if (galleryList.length > gStep) {
+        var mb = document.createElement("button");
+        mb.className = "more-btn"; mb.type = "button";
+        mb.textContent = "查看更多（" + (galleryList.length - shown) + "）";
+        gEl.insertAdjacentElement("afterend", mb);
+        if (!reduced) setupMagnetic(mb);
+        mb.addEventListener("click", function () {
+          renderBatch(shown + gStep);
+          if (shown >= galleryList.length) mb.remove();
+          else mb.textContent = "查看更多（" + (galleryList.length - shown) + "）";
+        });
+      }
     }
 
-    // 视频点击加载（默认静音）
-    $$(".detail-body .v").forEach(function (vel) {
-      vel.addEventListener("click", function () {
+    // 视频分批渲染（默认静音，点击加载）
+    var vEl = $("#videoGrid");
+    if (vEl && e.videos && e.videos.length) {
+      var vShown = 0;
+      function renderVBatch(count) {
+        for (var i = vShown; i < Math.min(count, e.videos.length); i++) {
+          var v = document.createElement("div");
+          v.className = "v"; v.setAttribute("data-k", i);
+          var vc = e.videos[i];
+          v.innerHTML = '<div class="ph"><img loading="lazy" src="' + m(vc.poster, W_THUMB()) + '" alt="" /><span class="play"></span>' +
+            (vc.dur ? '<span class="dur">' + fmtDur(vc.dur) + "</span>" : "") + "</div>";
+          vEl.appendChild(v);
+        }
+        tagAll(vEl);
+        vShown = Math.min(count, e.videos.length);
+      }
+      var vStep = GALLERY_ROWS * colsOf(vEl);
+      renderVBatch(vStep);
+      if (e.videos.length > vStep) {
+        var vmb = document.createElement("button");
+        vmb.className = "more-btn"; vmb.type = "button";
+        vmb.textContent = "查看更多（" + (e.videos.length - vShown) + "）";
+        vEl.insertAdjacentElement("afterend", vmb);
+        if (!reduced) setupMagnetic(vmb);
+        vmb.addEventListener("click", function () {
+          renderVBatch(vShown + vStep);
+          if (vShown >= e.videos.length) vmb.remove();
+          else vmb.textContent = "查看更多（" + (e.videos.length - vShown) + "）";
+        });
+      }
+    }
+
+    // 视频/动态照片点击加载（事件委托，兼容分批追加的节点）
+    if (!detailBody._vBound) {
+      detailBody._vBound = true;
+      detailBody.addEventListener("click", function (ev) {
+        var vel = ev.target.closest(".v");
+        if (!vel) return;
+        var cur = currentEntry;
+        if (!cur) return;
         if (vel.hasAttribute("data-lp")) {
           var lk = parseInt(vel.getAttribute("data-lp"), 10);
-          var lc = e.livePhotos[lk];
-          if (lc) openLbVideo(e.livePhotos.map(function (x) { return x.src; }), lk, vel.querySelector("img"), e.label, "动态照片");
+          var lc = cur.livePhotos && cur.livePhotos[lk];
+          if (lc) openLbVideo(cur.livePhotos.map(function (x) { return x.src; }), lk, vel.querySelector("img"), cur.label, "动态照片");
           return;
         }
         var k = parseInt(vel.getAttribute("data-k"), 10);
-        var c = e.videos[k];
-        if (c) openLbVideo(e.videos.map(function (v) { return v.src; }), k, vel.querySelector("img"), e.label);
+        var c = cur.videos && cur.videos[k];
+        if (c) openLbVideo(cur.videos.map(function (v) { return v.src; }), k, vel.querySelector("img"), cur.label);
       });
-    });
+    }
 
     detail.classList.add("open");
     detail.setAttribute("aria-hidden", "false");
@@ -500,6 +546,7 @@
   }
 
   function openLbVideo(list, idx, thumbImg, label, capType) {
+    pauseBgm();
     lbList = (list && list.length) ? list : [];   // 视频模式下 lbList 存当天全部视频 src
     lbIdx = idx || 0;
     lbVideoMode = true;
@@ -694,6 +741,17 @@
       unlock();
     }
   });
+
+  /* 打开视频时关闭背景音乐（关闭后不自动恢复，需用户再点音乐按钮） */
+  function pauseBgm() {
+    if (!audible) return;
+    audible = false; userMuted = true; playing = false;
+    musicBtn.classList.remove("on");
+    musicBtn.setAttribute("aria-pressed", "false");
+    hideHint();
+    fadeVol(0, 300);
+    window.setTimeout(function () { if (!audible) { try { audio.pause(); } catch (e) {} } }, 330);
+  }
 
   startSilent();
 
