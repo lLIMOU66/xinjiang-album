@@ -12,8 +12,8 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  // Cloud Name 优先读环境变量（wrangler.toml 的 [vars] 或 Pages 面板），其次读这里的默认值
-  const CLOUD_NAME = (env && env.CLOUDINARY_CLOUD) || "YOUR_CLOUD_NAME";
+  // Cloud Name 优先读环境变量（Pages 面板变量），其次读这里的默认值
+  const CLOUD_NAME = (env && env.CLOUDINARY_CLOUD) || "i9dptq5o";
 
   if (!url.pathname.startsWith("/media/video/")) {
     return new Response("Not Found", { status: 404 });
