@@ -159,7 +159,19 @@ body::before {
   border: 1px solid rgba(255,255,255,.08); background: #101012;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 24px 60px rgba(0,0,0,.5);
 }
-#mapSvg { display: block; width: 100%; height: auto; }
+#mapSvg { display: block; width: 100%; height: auto; touch-action: none; }
+.map-panel { cursor: grab; touch-action: none; }
+.map-panel.dragging { cursor: grabbing; }
+.map-zoom { position: absolute; right: 14px; bottom: 10px; display: flex; gap: 6px; z-index: 3; }
+.map-zoom button {
+  width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(16,22,40,.72); color: rgba(244,246,252,.9); font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background .18s, transform .12s;
+}
+.map-zoom button:hover { background: rgba(40,58,96,.85); }
+.map-zoom button:active { transform: scale(.93); }
+.map-zoom button:focus-visible { outline: 2px solid rgba(143,179,217,.7); outline-offset: 1px; }
 .map-corner { position: absolute; right: 14px; top: 12px; font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: rgba(255,255,255,.42); }
 .map-scale { position: absolute; left: 14px; bottom: 10px; font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; color: rgba(255,255,255,.28); }
 
@@ -296,13 +308,16 @@ body::before {
   .page-home .hhero { min-height: 100svh; }
   .page-home .hhero-copy h1 { font-size: clamp(36px, 11.5vw, 56px); line-height: 1.05; }
   .section { padding-left: 20px; padding-right: 20px; }
-  .trip-grid { grid-template-columns: 1fr; gap: 44px; }
+  .trip-grid { grid-template-columns: 1fr; gap: 34px; }
   .trip-card, .trip-card[data-span="5"], .trip-card[data-span="6"] { grid-column: span 1; }
   .trip-card.portrait .tc-media { aspect-ratio: 4 / 5; }
   .tc-go { display: none; }
   .hero-facts { padding-right: 0; }
-  .tc-blurb { font-size: 13px; }
-  .tc-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .tc-body { padding-top: 14px; }
+  .tc-name { margin-top: 10px; font-size: clamp(20px, 6vw, 26px); }
+  .tc-sub { margin-top: 6px; }
+  .tc-blurb { margin-top: 10px; font-size: 12.5px; line-height: 1.72; }
+  .tc-foot { flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 14px; padding-top: 12px; }
   .map-list { gap: 10px; }
   .tl::before { left: 4px; }
   .tl-item { grid-template-columns: 1fr; padding: 20px 0 0 24px; }

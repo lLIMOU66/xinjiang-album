@@ -80,6 +80,11 @@
   <div class="map-wrap">
     <div class="map-panel">
       <svg id="mapSvg" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="旅行地点示意地图"></svg>
+      <div class="map-zoom" role="group" aria-label="地图缩放">
+        <button type="button" id="mapZoomIn" aria-label="放大地图">＋</button>
+        <button type="button" id="mapZoomOut" aria-label="缩小地图">−</button>
+        <button type="button" id="mapZoomReset" aria-label="复位地图" title="复位">⤢</button>
+      </div>
       <span class="map-corner">N ↑</span>
       <span class="map-scale">示意图 · 非等比投影</span>
     </div>
@@ -155,6 +160,7 @@
 
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script src="assets/china-map.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

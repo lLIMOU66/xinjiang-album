@@ -187,6 +187,16 @@ def stage_photos(cfg):
 
     max_w = cfg["photos"]["max_width"]
     quality = cfg["photos"]["quality"]
+    # 首屏 / 灯箱用的大图：宽 >= max_w，默认 2400
+    hd_w = max(cfg["photos"].get("hd_width", 2400), max_w)
+    hd_quality = cfg["photos"].get("hd_quality", 78)
+    hd_dir = os.path.join(assets_dir, "hd")
+    ensure_dir(hd_dir)
+    # 手机 / 卡片缩略档：800px，配合 srcset 让窄屏只拉小图
+    sm_w = cfg["photos"].get("sm_width", 800)
+    sm_quality = cfg["photos"].get("sm_quality", 75)
+    sm_dir = os.path.join(assets_dir, "sm")
+    ensure_dir(sm_dir)
     counters = {}
     done, skipped, failed = 0, 0, []
 
@@ -197,8 +207,14 @@ def stage_photos(cfg):
         counters[date] = counters.get(date, 0) + 1
         out_name = "p-%s-%03d.webp" % (date.replace("-", ""), counters[date])
         out_path = os.path.join(assets_dir, out_name)
+        hd_path = os.path.join(hd_dir, out_name)
 
-        if os.path.exists(out_path) and os.path.getsize(out_path) > 5000:
+        sm_path = os.path.join(sm_dir, out_name)
+
+        need_main = not (os.path.exists(out_path) and os.path.getsize(out_path) > 5000)
+        need_hd = not (os.path.exists(hd_path) and os.path.getsize(hd_path) > 5000)
+        need_sm = not (os.path.exists(sm_path) and os.path.getsize(sm_path) > 2000)
+        if not need_main and not need_hd and not need_sm:
             skipped += 1
             continue
 
@@ -206,9 +222,15 @@ def stage_photos(cfg):
             im = Image.open(item["path"])
             im = ImageOps.exif_transpose(im).convert("RGB")
             w, h = im.size
-            if w > max_w:
-                im = im.resize((max_w, int(round(h * max_w / w))), Image.LANCZOS)
-            im.save(out_path, "WEBP", quality=quality, method=6)
+            if need_main:
+                im_main = im.resize((max_w, int(round(h * max_w / w))), Image.LANCZOS) if w > max_w else im
+                im_main.save(out_path, "WEBP", quality=quality, method=6)
+            if need_hd:
+                im_hd = im.resize((hd_w, int(round(h * hd_w / w))), Image.LANCZOS) if w > hd_w else im
+                im_hd.save(hd_path, "WEBP", quality=hd_quality, method=6)
+            if need_sm:
+                im_sm = im.resize((sm_w, int(round(h * sm_w / w))), Image.LANCZOS) if w > sm_w else im
+                im_sm.save(sm_path, "WEBP", quality=sm_quality, method=6)
             done += 1
             if done % 20 == 0:
                 print("  已压缩 %d 张..." % done, flush=True)
@@ -400,6 +422,21 @@ def stage_data(cfg):
                 "dur": dur,
             })
 
+    total_photos = sum(len(v["photos"]) for v in cat_entries.values())
+    total_videos = sum(len(v["videos"]) for v in cat_entries.values())
+    total_bytes = 0
+    for v in cat_entries.values():
+        for p in v["photos"]:
+            fp = os.path.join(cfg["site_dir"], p)
+            if os.path.exists(fp):
+                total_bytes += os.path.getsize(fp)
+        for vd in v["videos"]:
+            for key in ("src", "poster"):
+                fp = os.path.join(cfg["site_dir"], vd.get(key) or "")
+                if vd.get(key) and os.path.exists(fp):
+                    total_bytes += os.path.getsize(fp)
+    total_size = "%.1f MB" % (total_bytes / 1024.0 / 1024.0) if total_bytes else ""
+
     trips = [{
         "id": cfg.get("trip_id", "trip-1"),
         "name": cfg.get("trip_name", "我的旅行"),
@@ -415,10 +452,10 @@ def stage_data(cfg):
         "hero": cfg.get("hero", ""),
         "heroAlt": cfg.get("hero_alt", ""),
         "cover": cfg.get("cover", ""),
-        "photoCount": sum(len(v["photos"]) for v in cat_entries.values()),
-        "videoCount": sum(len(v["videos"]) for v in cat_entries.values()),
+        "photoCount": total_photos,
+        "videoCount": total_videos,
         "geo": cfg.get("geo", []),
-        "total": {"files": 0, "photos": 0, "videos": 0, "size": ""},
+        "total": {"files": total_photos + total_videos, "photos": total_photos, "videos": total_videos, "size": total_size},
         "categories": [{"id": c["id"], "name": c["name"], "cover": c.get("cover", "")} for c in cfg["categories"]],
         "entries": [],
     }]

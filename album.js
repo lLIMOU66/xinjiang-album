@@ -75,6 +75,7 @@
 
   var cats = S.categories || [];
   var entries = (S.entries || []).slice().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+  var singleEntry = entries.length === 1;   // 只有一个分类：不设二级卡片层，直达照片/视频
   var catName = {};
   cats.forEach(function (c) { catName[c.id] = c.name; });
 
@@ -82,6 +83,30 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var pad2 = function (n) { return ("0" + n).slice(-2); };
+  // 按素材方向给内层画框定比例尺寸，画框在 4:3 容器内等比居中
+  function tagSlot(im) {
+    var ph = im.parentNode, p = ph.parentNode; if (!p || !ph) return;
+    var r = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1;
+    p.classList.remove("l", "p");
+    p.classList.add(r >= 1 ? "l" : "p");
+    var cw = p.clientWidth, ch = p.clientHeight;
+    if (cw && ch) {
+      var pw, phh;
+      if (r >= cw / ch) { pw = cw; phh = cw / r; }
+      else { phh = ch; pw = ch * r; }
+      ph.style.width = pw + "px";
+      ph.style.height = phh + "px";
+    }
+  }
+  function tagAll(scope) {
+    $$(".gallery img, .videos img", scope || document).forEach(function (im) {
+      if (im.complete && im.naturalWidth) tagSlot(im);
+      else im.addEventListener("load", function () { tagSlot(im); });
+    });
+  }
+  window.addEventListener("resize", function () {
+    $$(".gallery img, .videos img").forEach(function (im) { if (im.complete && im.naturalWidth) tagSlot(im); });
+  });
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ==========================================================================
@@ -129,7 +154,7 @@
   var activeCat = "all";
 
   function mediaCount(e) {
-    return (e.galleryImages ? e.galleryImages.length : 0) + (e.videos ? e.videos.length : 0);
+    return (e.galleryImages ? e.galleryImages.length : 0) + (e.videos ? e.videos.length : 0) + (e.livePhotos ? e.livePhotos.length : 0);
   }
 
   /* 不等宽编排：每行凑满 12 栅格，循环套用，筛选后依然对齐 */
@@ -151,11 +176,11 @@
     a.href = "#entry-" + e.id;
     a.setAttribute("role", "button");
     var n = (e.galleryImages ? e.galleryImages.length : 0);
-    var v = (e.videos ? e.videos.length : 0);
+    var v = (e.videos ? e.videos.length : 0) + (e.livePhotos ? e.livePhotos.length : 0);
     var loc = (e.meta && e.meta.location) || e.label;
     var no = pad2(e.sortOrder || idx + 1);
     a.innerHTML =
-      '<div class="card-media"><img loading="lazy" src="' + m(e.coverImage, W_THUMB()) + '" alt="' + (e.title || e.label) + '" width="1600" height="1067" />' +
+      '<div class="card-media"><img loading="lazy" data-thumb="' + m(e.coverImage, W_THUMB()) + '" src="' + hi(e.coverImage) + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.thumb;}" alt="' + (e.title || e.label) + '" width="1600" height="1067" />' +
       '<span class="card-view">VIEW ↗</span></div>' +
       '<div class="card-meta">' +
       '<div class="r1"><span class="no">' + no + " / " + pad2(entries.length) + '</span>' +
@@ -171,7 +196,7 @@
     grid.innerHTML = "";
     var list = activeCat === "all" ? entries : entries.filter(function (e) { return e.categoryId === activeCat; });
     var spans = assignSpans(list.length);
-    list.forEach(function (e, i) { var c = card(e, spans[i], i); grid.appendChild(c); if (!reduced) bindCardTilt(c); });
+    if (!singleEntry) list.forEach(function (e, i) { var c = card(e, spans[i], i); grid.appendChild(c); if (!reduced) bindCardTilt(c); });
     $$(".card.reveal", grid).forEach(function (c, i) { c.style.transitionDelay = (i % 3) * 0.07 + "s"; });
     var gc = $("#gridCount");
     if (gc) gc.textContent = pad2(list.length) + " ENTRIES / " + (activeCat === "all" ? "ALL" : (catName[activeCat] || ""));
@@ -296,25 +321,33 @@
     entries.forEach(function (x) { if (x.id === id) e = x; });
     if (!e) return;
     currentEntry = e;
-    detailTitle.textContent = (e.title || e.label) + " / " + e.label;
+    detailTitle.textContent = singleEntry ? (e.title || e.label) : ((e.title || e.label) + " / " + e.label);
     detailBody.innerHTML = "";
     detail.scrollTop = 0;
+    var backBtn = $("#detailBack");
+    if (backBtn) backBtn.style.display = singleEntry ? "none" : "";
 
     var n = (e.galleryImages || []).length;
     var v = (e.videos || []).length;
+    var lp = (e.livePhotos || []).length;
 
     function row(k, val) { return '<div class="row"><dt>' + k + "</dt><dd>" + val + "</dd></div>"; }
+    function fmtDur(sec) { sec = Math.round(sec); return pad2(Math.floor(sec / 60)) + ":" + pad2(sec % 60); }
+    var chapterRow = singleEntry ? "" :
+      row("CHAPTER", (catName[e.categoryId] || "—") + ' <span style="color:var(--ink3)">/ ' + pad2(e.sortOrder || 1) + " of " + pad2(entries.length) + "</span>");
     var info =
       row("DATE", e.date + (e.weekday ? " · " + e.weekday : "")) +
       row("PLACE", (e.meta && e.meta.location) || "—") +
-      row("CHAPTER", (catName[e.categoryId] || "—") + ' <span style="color:var(--ink3)">/ ' + pad2(e.sortOrder || 1) + " of " + pad2(entries.length) + "</span>") +
-      row("CONTENT", n + " 张照片 · " + v + " 段视频") +
+      chapterRow +
+      row("CONTENT", n + " 张照片" + (lp ? " · " + lp + " 条动态照片" : "") + " · " + v + " 段视频") +
       ((e.meta && e.meta.gear) ? row("GEAR", e.meta.gear) : "");
 
+    var noBadge = singleEntry ? "" :
+      '<p class="dh-no">ENTRY ' + pad2(e.sortOrder || 1) + " / " + pad2(entries.length) + '</p>';
     var html =
-      '<div class="detail-hero"><img src="' + hi(e.coverImage) + '" alt="' + (e.title || e.label) + '" /></div>' +
+      '<div class="detail-hero"><img data-thumb="' + m(e.coverImage, W_THUMB()) + '" src="' + hi(e.coverImage) + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.thumb;}" alt="' + (e.title || e.label) + '" /></div>' +
       '<div class="detail-head">' +
-      '<div><p class="dh-no">ENTRY ' + pad2(e.sortOrder || 1) + " / " + pad2(entries.length) + '</p>' +
+      '<div>' + noBadge +
       '<h3>' + (e.title || e.label) + "</h3>" +
       '<p class="dh-sub">' + ((e.meta && e.meta.location) || e.label) + "</p>" +
       ((e.tags && e.tags.length) ? '<div class="tags">' + e.tags.map(function (t) { return '<span class="tag">' + t + "</span>"; }).join("") + "</div>" : "") +
@@ -331,16 +364,26 @@
       html += '<div class="detail-empty">这一天没有照片。</div>';
     }
 
+    // 动态照片（3 秒内的短片，排在照片之后、视频之前）
+    if (lp) {
+      html += '<div class="more-head"><h4>动态照片</h4><span class="n">共 ' + lp + ' 条</span></div>' +
+        '<div class="videos live">' + e.livePhotos.map(function (c, k) {
+          return '<div class="v" data-lp="' + k + '"><div class="ph"><img loading="lazy" src="' + m(c.poster, W_THUMB()) + '" alt="" /><span class="play"></span>' +
+            (c.dur ? '<span class="dur">' + fmtDur(c.dur) + "</span>" : "") + "</div></div>";
+        }).join("") + "</div>";
+    }
+
     // 视频（详情内，poster + 点击加载）
     if (v) {
       html += '<div class="more-head"><h4>视频</h4><span class="n">' + v + ' 段</span></div>' +
         '<div class="videos">' + e.videos.map(function (c, k) {
-          return '<div class="v" data-k="' + k + '"><img loading="lazy" src="' + m(c.poster, W_THUMB()) + '" alt="" /><span class="play"></span>' +
-            (c.dur ? '<span class="dur">' + Math.round(c.dur) + "s</span>" : "") + "</div>";
+          return '<div class="v" data-k="' + k + '"><div class="ph"><img loading="lazy" src="' + m(c.poster, W_THUMB()) + '" alt="" /><span class="play"></span>' +
+            (c.dur ? '<span class="dur">' + fmtDur(c.dur) + "</span>" : "") + "</div></div>";
         }).join("") + "</div>";
     }
 
     detailBody.innerHTML = html;
+    tagAll(detailBody);
 
     // 照片灯箱
     var gEl = $("#gallery");
@@ -352,12 +395,13 @@
           var g = document.createElement("div");
           g.className = "g";
           g.setAttribute("data-i", i);
-          g.innerHTML = '<img loading="lazy" src="' + m(galleryList[i].src, W_THUMB()) + '" alt="" />';
+          g.innerHTML = '<div class="ph"><img loading="lazy" src="' + m(galleryList[i].src, W_THUMB()) + '" alt="" /></div>';
           g.addEventListener("click", function () {
             openLb(galleryList.map(function (x) { return x.src; }), galleryList.map(function (x) { return x.cap; }), parseInt(this.getAttribute("data-i"), 10), this.querySelector("img"));
           });
           gEl.appendChild(g);
         }
+        tagAll(gEl);
         shown = Math.min(count, galleryList.length);
       }
       renderBatch(GALLERY_STEP);
@@ -372,6 +416,12 @@
     // 视频点击加载（默认静音）
     $$(".detail-body .v").forEach(function (vel) {
       vel.addEventListener("click", function () {
+        if (vel.hasAttribute("data-lp")) {
+          var lk = parseInt(vel.getAttribute("data-lp"), 10);
+          var lc = e.livePhotos[lk];
+          if (lc) openLbVideo(e.livePhotos.map(function (x) { return x.src; }), lk, vel.querySelector("img"), e.label, "动态照片");
+          return;
+        }
         var k = parseInt(vel.getAttribute("data-k"), 10);
         var c = e.videos[k];
         if (c) openLbVideo(e.videos.map(function (v) { return v.src; }), k, vel.querySelector("img"), e.label);
@@ -406,15 +456,22 @@
      4. 灯箱
      ========================================================================== */
   var lb = $("#lb"), lbImg = $("#lbImg"), lbVideo = $("#lbVideo");
+  var lbVideoBuf = $("#lbVideoBuf");   // 连播缓冲层：预载下一段，切换零等待
+  var curVid = lbVideo, bufVid = lbVideoBuf;
   var lbCap = $("#lbCap"), lbCount = $("#lbCount");
   var lbList = [], lbCaps = [], lbIdx = 0, lbOpen = false, lbVideoMode = false;
 
   // 图片 / 视频模式严格互斥：inline display 双保险，避免 hidden 被 CSS 覆盖
+  function clearVid(v) {
+    try { v.pause(); } catch (e) {}
+    v.removeAttribute("src");
+    delete v.dataset.src;
+    try { v.load(); } catch (e) {}
+    v.hidden = true; v.style.display = "none";
+  }
   function hideVideo() {
-    try { lbVideo.pause(); } catch (e) {}
-    lbVideo.removeAttribute("src");
-    try { lbVideo.load(); } catch (e) {}   // 清空当前帧与原生控件
-    lbVideo.hidden = true; lbVideo.style.display = "none";
+    clearVid(lbVideo);
+    clearVid(lbVideoBuf);
   }
   function showImageMode() {
     hideVideo();
@@ -422,7 +479,8 @@
   }
   function showVideoMode() {
     lbImg.hidden = true; lbImg.style.display = "none";
-    lbVideo.hidden = false; lbVideo.style.display = "block";
+    bufVid.hidden = true; bufVid.style.display = "none";
+    curVid.hidden = false; curVid.style.display = "block";
   }
 
   function openLb(list, caps, idx, thumbImg) {
@@ -441,29 +499,59 @@
     return hevcOK;
   }
 
-  function openLbVideo(list, idx, thumbImg, label) {
+  function openLbVideo(list, idx, thumbImg, label, capType) {
     lbList = (list && list.length) ? list : [];   // 视频模式下 lbList 存当天全部视频 src
     lbIdx = idx || 0;
     lbVideoMode = true;
-    lbCaps = lbList.map(function (_, i) { return (label || "") + " · 视频 " + pad2(i + 1); });
+    lbCaps = lbList.map(function (_, i) { return (label || "") + " · " + (capType || "视频") + " " + pad2(i + 1); });
     showVideoMode();
     playLbVideoAt(lbIdx, thumbImg);
   }
-  function playLbVideoAt(i, thumbImg) {
-    lbVideo.src = m(lbList[i]);
-    lbVideo.muted = false; lbVideo.volume = 0.9;
+  function playLbVideoAt(i, thumbImg, instant) {
+    lbIdx = i;
     lbCap.textContent = (lbCaps[i] || "") + (supportsHevc() ? "" : "　·　当前浏览器可能不支持 H.265，建议用 Safari / 微信打开");
     lbCount.textContent = lbList.length > 1 ? pad2(i + 1) + " / " + pad2(lbList.length) : "VIDEO";
     $("#lbPrev").style.display = lbList.length > 1 ? "" : "none";
     $("#lbNext").style.display = lbList.length > 1 ? "" : "none";
     lb.classList.add("show"); lbOpen = true; lb.setAttribute("aria-hidden", "false");
-    if (thumbImg) flipFly(thumbImg, lbVideo, false, null);
-    var pr = lbVideo.play();
+
+    // 无缝连播：缓冲层已预载好目标段 → 直接换元素零等待
+    if (instant && bufVid.dataset.src === lbList[lbIdx] && bufVid.readyState >= 2) {
+      var t = curVid; curVid = bufVid; bufVid = t;
+      bufVid.hidden = true; bufVid.style.display = "none";
+      curVid.hidden = false; curVid.style.display = "block";
+      try { curVid.currentTime = 0; } catch (e) {}
+    } else {
+      curVid.src = m(lbList[lbIdx]);
+    }
+    curVid.muted = false; curVid.volume = 0.9;
+    if (thumbImg) flipFly(thumbImg, curVid, false, null);
+    var pr = curVid.play();
     if (pr && pr.catch) pr.catch(function () {
-      lbVideo.muted = true;          // 浏览器拦截有声自动播放时降级为静音
-      lbVideo.play().catch(function () {});
+      curVid.muted = true;          // 浏览器拦截有声自动播放时降级为静音
+      curVid.play().catch(function () {});
     });
+    prefetchNext();
   }
+  // 预载下一段（连播）：当前段播放时就把下一段喂给缓冲层
+  function prefetchNext() {
+    var j = lbIdx + 1;
+    if (j < lbList.length) {
+      bufVid.dataset.src = lbList[j];
+      bufVid.preload = "auto";
+      bufVid.src = m(lbList[j]);
+      try { bufVid.load(); } catch (e) {}
+    } else {
+      clearVid(bufVid);
+    }
+  }
+  // 一段放完自动接下一段（无缝连播）；最后一段放完停在结尾
+  function onVidEnded(ev) {
+    if (ev.target !== curVid) return;
+    if (lbIdx < lbList.length - 1) playLbVideoAt(lbIdx + 1, null, true);
+  }
+  lbVideo.addEventListener("ended", onVidEnded);
+  lbVideoBuf.addEventListener("ended", onVidEnded);
   function renderLb() {
     if (!lbList.length) return;
     lbImg.src = hi(lbList[lbIdx]);
@@ -476,8 +564,7 @@
     if (lbList.length < 2) return;
     lbIdx = (lbIdx + dir + lbList.length) % lbList.length;
     if (lbVideoMode) {
-      showVideoMode();          // 切换前先停掉旧视频、清帧
-      playLbVideoAt(lbIdx);
+      playLbVideoAt(lbIdx, null, true);
     } else {
       showImageMode();
       renderLb();
@@ -615,6 +702,13 @@
      ========================================================================== */
   renderFilters();
   renderGrid();
+
+  /* 只有一个分类/行程的册子：不再停留分类卡片层，打开即直达照片与视频 */
+  if (entries.length === 1) {
+    if (filtersEl) filtersEl.style.display = "none";
+    var only = entries[0];
+    if (only) openDetail(only.id, null);
+  }
 
   // 深链 #entry-day-N 直达详情
   function handleHash() {

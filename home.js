@@ -10,6 +10,28 @@
   var META = DATA.meta || {};
   var TRIPS = (DATA.trips || []).slice();
 
+  /* 行程起始时间 key：优先 period 首个「年.月.日」，退回首条 entry 日期 */
+  function periodKey(t) {
+    var m = (t.period || "").match(/(\d{4})\.(\d{1,2})(?:\.(\d{1,2}))?/);
+    if (m) return parseInt(m[1], 10) * 10000 + parseInt(m[2], 10) * 100 + (m[3] ? parseInt(m[3], 10) : 1);
+    var d = (t.entries && t.entries[0] && t.entries[0].date) || "";
+    var dm = d.match(/(\d{4})[-.](\d{1,2})(?:[-.](\d{1,2}))?/);
+    if (dm) return parseInt(dm[1], 10) * 10000 + parseInt(dm[2], 10) * 100 + (dm[3] ? parseInt(dm[3], 10) : 1);
+    return 0;
+  }
+  /* 目录置顶顺序：指定的四本排前面，其余按时间从早到晚；指定收尾的排最后；时间轴仍单独按新→旧排 */
+  var PIN = ["xinjiang-winter-2024", "qinggan-2026", "chongqing-concert-2026", "beihai-2026"];
+  var LAST = ["chongqing-816-2024"];
+  function pinRank(id) { var i = PIN.indexOf(id); return i < 0 ? PIN.length : i; }
+  function lastFlag(id) { return LAST.indexOf(id) >= 0 ? 1 : 0; }
+  var DIR = TRIPS.slice().sort(function (a, b) {
+    var la = lastFlag(a.id), lb = lastFlag(b.id);
+    if (la !== lb) return la - lb;
+    var ra = pinRank(a.id), rb = pinRank(b.id);
+    if (ra !== rb) return ra - rb;
+    return periodKey(a) - periodKey(b);
+  });
+
   var BASE = window.MEDIA_BASE || "";
   var CLOUD = window.CLOUDINARY_CLOUD || "";
   /* 本地打开（file:// 或 localhost）走本地文件，不依赖 CDN */
@@ -82,7 +104,7 @@
   var placeCount = Object.keys(PLACES).length;
 
   /* ---------------- 首屏 ---------------- */
-  var first = TRIPS[0] || {};
+  var first = TRIPS[0] || DIR[DIR.length - 1] || {};
   var heroImg = $("#hheroImg");
   var heroVideo = $("#hheroVideo");
 
@@ -133,7 +155,7 @@
     var c = t._c;
     var mediaHtml = t.coverVideo
       ? '<video class="tc-video" src="' + t.coverVideo + '" poster="' + m(t.cover || t.hero, 1300) + '" autoplay muted loop playsinline webkit-playsinline></video>'
-      : '<img loading="lazy" src="' + m(t.cover || t.hero, 1300) + '" alt="' + (t.name || "") + '" />';
+      : '<img loading="lazy" data-thumb="' + m(t.cover || t.hero, 1300) + '" src="' + hi(t.cover || t.hero) + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.thumb;}" alt="' + (t.name || "") + '" />';
     a.innerHTML =
       '<div class="tc-media">' +
       mediaHtml +
@@ -155,12 +177,16 @@
 
   var tripGrid = $("#tripGrid");
   if (tripGrid) {
-    TRIPS.forEach(function (t, i) { tripGrid.appendChild(tripCard(t, i)); });
+    DIR.forEach(function (t, i) { tripGrid.appendChild(tripCard(t, i)); });
     if ($("#tripCount")) $("#tripCount").textContent = pad2(TRIPS.length) + " TRIPS / " + ALL.photos + " FRAMES";
   }
 
-  /* ---------------- 地图（等距圆柱投影的示意图） ---------------- */
-  var LON0 = 76, LON1 = 118, LAT0 = 17, LAT1 = 51, MAPW = 1000, MAPH = 620;
+  /* ---------------- 地图（中国轮廓示意，等距圆柱投影） ---------------- */
+  var CM = window.CHINA_MAP || null;
+  var BOUNDS = CM && CM.bounds ? CM.bounds : [73, 136, 17, 54];
+  var LON0 = BOUNDS[0], LON1 = BOUNDS[1], LAT0 = BOUNDS[2], LAT1 = BOUNDS[3];
+  var MAPW = 1000;
+  var MAPH = (CM && CM.size) ? CM.size[1] : Math.round(MAPW * (LAT1 - LAT0) / (LON1 - LON0) * 1.15);
   var px = function (lon) { return ((lon - LON0) / (LON1 - LON0)) * MAPW; };
   var py = function (lat) { return ((LAT1 - lat) / (LAT1 - LAT0)) * MAPH; };
   var COLORS = ["#8fb3d9", "#c8a882", "#a8c8a2", "#d79aa8"];
@@ -171,19 +197,38 @@
     "禾木": [15, 9, "start"],
     "喀纳斯": [-14, -5, "end"],
     "赛里木湖": [15, -2, "start"],
-    "天门山": [-13, 4, "end"],
-    "北海": [14, 4, "start"]
+    "西宁": [13, 18, "start"],
+    "青海湖": [-13, -6, "end"],
+    "大柴旦": [-12, 16, "end"],
+    "张掖": [13, -4, "start"],
+    "敦煌": [-12, 16, "end"],
+    "天门山": [13, -4, "start"],
+    "张家界天门山": [13, -4, "start"],
+    "凤凰古城": [13, 18, "start"],
+    "816 核工程": [-13, -6, "end"],
+    "重庆奥体中心": [-13, 20, "end"],
+    "南京": [13, -4, "start"],
+    "连云港": [13, 14, "start"],
+    "北海": [13, -12, "start"],
+    "金滩": [-13, -12, "end"],
+    "银滩": [-13, 30, "end"],
+    "大墩海": [-13, 10, "end"],
+    "侨港": [13, 10, "start"]
   };
 
   (function renderMap() {
     var svg = $("#mapSvg");
     if (!svg) return;
+    svg.setAttribute("viewBox", "0 0 " + MAPW + " " + MAPH);
     var NS = "http://www.w3.org/2000/svg";
+    var g = document.createElementNS(NS, "g");
+    g.setAttribute("id", "mapG");
+    svg.appendChild(g);
     function add(tag, attrs, text) {
       var el = document.createElementNS(NS, tag);
       Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
       if (text != null) el.textContent = text;
-      svg.appendChild(el);
+      g.appendChild(el);
       return el;
     }
     var defs = add("defs", {}, null);
@@ -192,16 +237,23 @@
       '<stop offset="1" stop-color="#0b1226" stop-opacity=".9"/></linearGradient>';
     add("rect", { x: 0, y: 0, width: MAPW, height: MAPH, fill: "url(#mapFade)" });
 
-    for (var lon = 80; lon <= 115; lon += 5) {
-      add("line", { x1: px(lon), y1: 0, x2: px(lon), y2: MAPH, stroke: "rgba(255,255,255,.07)", "stroke-width": 1 });
-      add("text", { x: px(lon) + 6, y: MAPH - 10, fill: "rgba(255,255,255,.30)", "font-size": 11, "font-family": "monospace" }, lon + "°E");
-    }
-    for (var lat = 20; lat <= 50; lat += 5) {
-      add("line", { x1: 0, y1: py(lat), x2: MAPW, y2: py(lat), stroke: "rgba(255,255,255,.07)", "stroke-width": 1 });
-      add("text", { x: 12, y: py(lat) - 7, fill: "rgba(255,255,255,.30)", "font-size": 11, "font-family": "monospace" }, lat + "°N");
+    /* 中国轮廓底图 */
+    if (CM && CM.paths && CM.paths.length) {
+      CM.paths.forEach(function (d) {
+        add("path", { d: d, fill: "rgba(143,179,217,.07)", stroke: "rgba(178,205,235,.38)", "stroke-width": 1, "stroke-linejoin": "round" });
+      });
     }
 
-    TRIPS.forEach(function (t, ti) {
+    for (var lon = 75; lon <= 135; lon += 5) {
+      add("line", { x1: px(lon), y1: 0, x2: px(lon), y2: MAPH, stroke: "rgba(255,255,255,.06)", "stroke-width": 1 });
+      add("text", { x: px(lon) + 6, y: MAPH - 10, fill: "rgba(255,255,255,.28)", "font-size": 11, "font-family": "monospace" }, lon + "°E");
+    }
+    for (var lat = 20; lat <= 50; lat += 5) {
+      add("line", { x1: 0, y1: py(lat), x2: MAPW, y2: py(lat), stroke: "rgba(255,255,255,.06)", "stroke-width": 1 });
+      add("text", { x: 12, y: py(lat) - 7, fill: "rgba(255,255,255,.28)", "font-size": 11, "font-family": "monospace" }, lat + "°N");
+    }
+
+    DIR.forEach(function (t, ti) {
       var geo = t.geo || [];
       var color = COLORS[ti % COLORS.length];
       if (geo.length > 1) {
@@ -215,19 +267,86 @@
         add("circle", { cx: x, cy: y, r: 13, fill: color, "fill-opacity": ".13" });
         add("circle", { cx: x, cy: y, r: 4.2, fill: color });
         var spot = LBL[g.n];
-        var anchor = spot ? spot[2] : (x > MAPW - 140 ? "end" : "start");
+        var anchor = spot ? spot[2] : (x > MAPW - 150 ? "end" : "start");
         var dx = spot ? spot[0] : (anchor === "end" ? -13 : 13);
         var dy = spot ? spot[1] : 4;
-        add("text", { x: x + dx, y: y + dy, fill: "rgba(244,246,252,.92)", "font-size": 14, "font-family": "system-ui, sans-serif", "text-anchor": anchor }, g.n);
-        add("text", { x: x + dx, y: y + dy + 16, fill: "rgba(255,255,255,.42)", "font-size": 10.5, "font-family": "monospace", "text-anchor": anchor }, pad2(ti + 1) + "." + pad2(gi + 1));
+        var halo = { stroke: "rgba(9,15,30,.85)", "stroke-width": 3, "paint-order": "stroke", "stroke-linejoin": "round" };
+        add("text", Object.assign({ x: x + dx, y: y + dy, fill: "rgba(244,246,252,.92)", "font-size": 14, "font-family": "system-ui, sans-serif", "text-anchor": anchor }, halo), g.n);
+        if (g.date) {
+          add("text", Object.assign({ x: x + dx, y: y + dy + 15, fill: "rgba(255,255,255,.5)", "font-size": 10.5, "font-family": "monospace", "text-anchor": anchor }, halo), g.date);
+        }
       });
     });
+  })();
+
+  /* 地图缩放 / 平移：按钮、滚轮、拖拽（含触屏） */
+  (function initMapZoom() {
+    var svg = $("#mapSvg");
+    if (!svg) return;
+    var panel = svg.parentElement;
+    var g = svg.querySelector("#mapG");
+    var KMIN = 1, KMAX = 6;
+    var z = { k: 1, tx: 0, ty: 0 };
+
+    function clampPan() {
+      z.tx = Math.min(0, Math.max(MAPW * (1 - z.k), z.tx));
+      z.ty = Math.min(0, Math.max(MAPH * (1 - z.k), z.ty));
+    }
+    function apply() {
+      clampPan();
+      g.setAttribute("transform", "translate(" + z.tx.toFixed(2) + " " + z.ty.toFixed(2) + ") scale(" + z.k + ")");
+    }
+    function pointFromEvent(e) {
+      var pt = svg.createSVGPoint();
+      pt.x = e.clientX; pt.y = e.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+    function zoomAt(p, factor) {
+      var nk = Math.min(KMAX, Math.max(KMIN, z.k * factor));
+      var f = nk / z.k;
+      z.tx = p.x - (p.x - z.tx) * f;
+      z.ty = p.y - (p.y - z.ty) * f;
+      z.k = nk;
+      apply();
+    }
+    function zoomCenter(factor) { zoomAt({ x: MAPW / 2, y: MAPH / 2 }, factor); }
+
+    svg.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      zoomAt(pointFromEvent(e), e.deltaY < 0 ? 1.18 : 1 / 1.18);
+    }, { passive: false });
+
+    var dragging = false, last = null;
+    panel.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".map-zoom")) return;
+      dragging = true;
+      last = { x: e.clientX, y: e.clientY };
+      panel.classList.add("dragging");
+      try { panel.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    panel.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var rect = svg.getBoundingClientRect();
+      z.tx += (e.clientX - last.x) * MAPW / rect.width;
+      z.ty += (e.clientY - last.y) * MAPH / rect.height;
+      last = { x: e.clientX, y: e.clientY };
+      apply();
+    });
+    function endDrag() { dragging = false; panel.classList.remove("dragging"); }
+    panel.addEventListener("pointerup", endDrag);
+    panel.addEventListener("pointercancel", endDrag);
+    panel.addEventListener("pointerleave", endDrag);
+
+    var btnIn = $("#mapZoomIn"), btnOut = $("#mapZoomOut"), btnReset = $("#mapZoomReset");
+    if (btnIn) btnIn.addEventListener("click", function () { zoomCenter(1.3); });
+    if (btnOut) btnOut.addEventListener("click", function () { zoomCenter(1 / 1.3); });
+    if (btnReset) btnReset.addEventListener("click", function () { z = { k: 1, tx: 0, ty: 0 }; apply(); });
   })();
 
   (function renderMapList() {
     var el = $("#mapList");
     if (!el) return;
-    el.innerHTML = TRIPS.map(function (t, ti) {
+    el.innerHTML = DIR.map(function (t, ti) {
       var color = COLORS[ti % COLORS.length];
       var stops = (t.geo || []).map(function (g) { return g.n; }).join(" → ") || "—";
       return '<div class="ml-item"><span class="ml-dot" style="background:' + color + '"></span>' +
@@ -241,9 +360,13 @@
     var el = $("#tl");
     if (!el) return;
     var list = TRIPS.slice().sort(function (a, b) {
-      var ya = parseInt((a.period || a.year || "0").replace(/[^\d]/g, "").slice(0, 4), 10) || 0;
-      var yb = parseInt((b.period || b.year || "0").replace(/[^\d]/g, "").slice(0, 4), 10) || 0;
-      return yb - ya;
+      // 按 period 里第一个「年.月」排序（新→旧），带区间的时间段取起点月
+      function key(t) {
+        var m = (t.period || "").match(/(\d{4})\.(\d{1,2})/);
+        if (m) return parseInt(m[1], 10) * 100 + parseInt(m[2], 10);
+        return parseInt((t.year || "0").replace(/[^\d]/g, ""), 10) * 100 || 0;
+      }
+      return key(b) - key(a);
     });
     list.forEach(function (t) {
       var c = t._c;

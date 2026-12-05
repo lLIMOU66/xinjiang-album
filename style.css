@@ -321,14 +321,14 @@ i { font-style: normal; }
    详情页（左标题 / 右信息表）
    -------------------------------------------------------------------------- */
 .detail {
-  position: fixed; inset: 0; z-index: 60; background: linear-gradient(180deg, #0d1428 0%, #0b1024 55%, #090d1c 100%);
+  position: fixed; inset: 0; z-index: 60; background: #000;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   transform: translateY(100%); transition: transform .55s var(--ease);
 }
 .detail.open { transform: none; }
 .detail-bar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 15px var(--pad); background: rgba(12,17,38,.88);
+  padding: 15px var(--pad); background: rgba(0,0,0,.88);
   -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--line);
 }
@@ -357,36 +357,22 @@ i { font-style: normal; }
 .more-head { display: flex; align-items: baseline; justify-content: space-between; margin: clamp(36px, 5vw, 60px) 0 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .more-head h4 { font-size: 15px; font-weight: 600; margin: 0; }
 .more-head .n { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; color: var(--ink3); }
-/* 照片拼贴墙：12列不规则网格，6个一循环 */
-.gallery { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
-.gallery .g { position: relative; overflow: hidden; aspect-ratio: 3 / 2; background: var(--paper); cursor: pointer; border-radius: 18px; border: 1px solid rgba(255,255,255,.07); }
-.gallery .g img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s var(--ease); }
-.gallery .g:hover img { transform: scale(1.04); }
-/* 6个一循环，所有卡片都不规则 */
-.gallery .g:nth-child(6n+1) { grid-column: span 7; }
-.gallery .g:nth-child(6n+2) { grid-column: span 5; }
-.gallery .g:nth-child(6n+3) { grid-column: span 4; }
-.gallery .g:nth-child(6n+4) { grid-column: span 8; }
-.gallery .g:nth-child(6n+5) { grid-column: span 4; }
-.gallery .g:nth-child(6n+6) { grid-column: span 4; }
+/* 照片墙：统一 4:3 容器，内层画框按画面比例等比居中，黑边填充，不裁剪 */
+.gallery { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 12px; row-gap: 18px; align-items: start; }
+.gallery .g { position: relative; overflow: hidden; min-width: 0; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #000; border-radius: 8px; }
+.gallery .g .ph { position: relative; overflow: hidden; border-radius: 8px; }
+.gallery .g .ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .7s var(--ease); }
+.gallery .g:hover .ph img { transform: scale(1.04); }
 .more-btn { display: block; margin: 26px auto 0; padding: 12px 32px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; font-size: 13px; color: var(--ink); transition: background .3s, color .3s, border-color .3s; }
 .more-btn:hover { background: #fff; color: #0e0f11; border-color: #fff; }
 
-/* 视频拼贴墙：12列不规则网格，6个一循环 */
-.videos { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
-.videos .v { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: #000; cursor: pointer; border-radius: 18px; border: 1px solid rgba(255,255,255,.07); }
-.videos .v img, .videos .v video { width: 100%; height: 100%; object-fit: cover; }
-.videos .v .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.videos .v .play::after { content: ""; width: 46px; height: 46px; border-radius: 50%; background: rgba(0,0,0,.5); }
-.videos .v .play::before { content: ""; position: absolute; width: 0; height: 0; border-left: 12px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; transform: translateX(2px); }
-.videos .v .dur { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; font-family: var(--mono); font-size: 10px; color: #fff; background: rgba(0,0,0,.6); border-radius: 999px; }
-/* 6个一循环，所有视频都不规则 */
-.videos .v:nth-child(6n+1) { grid-column: span 8; }
-.videos .v:nth-child(6n+2) { grid-column: span 4; }
-.videos .v:nth-child(6n+3) { grid-column: span 5; }
-.videos .v:nth-child(6n+4) { grid-column: span 7; }
-.videos .v:nth-child(6n+5) { grid-column: span 4; }
-.videos .v:nth-child(6n+6) { grid-column: span 4; }
+/* 视频墙：统一 4:3 容器，内层画框按画面比例等比居中，时长标签锚定画框 */
+.videos { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 12px; row-gap: 18px; align-items: start; }
+.videos .v { position: relative; overflow: hidden; min-width: 0; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; background: #000; cursor: pointer; border-radius: 8px; }
+.videos .v .ph { position: relative; overflow: hidden; border-radius: 8px; }
+.videos .v .ph img, .videos .v .ph video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.videos .v .play { display: none; }
+.videos .v .dur { position: absolute; left: 10px; bottom: 10px; font-family: var(--sans); font-weight: 600; font-size: 13px; letter-spacing: .02em; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .detail-empty { padding: 30px 0; color: var(--ink3); font-size: 14px; }
 
 /* --------------------------------------------------------------------------
@@ -419,11 +405,8 @@ i { font-style: normal; }
   .card[data-span="5"] { grid-column: span 3; }
   .card[data-span="6"] { grid-column: span 6; }
   .card { grid-column: span 3; }
-  /* 平板：照片/视频拼贴改为 6 列，3个一循环错落 */
-  .gallery, .videos { grid-template-columns: repeat(6, 1fr); gap: 10px; }
-  .gallery .g:nth-child(3n+1), .videos .v:nth-child(3n+1) { grid-column: span 6; }
-  .gallery .g:nth-child(3n+2), .videos .v:nth-child(3n+2) { grid-column: span 4; }
-  .gallery .g:nth-child(3n+3), .videos .v:nth-child(3n+3) { grid-column: span 2; }
+  /* 平板：照片/视频三列网格 */
+  .gallery, .videos { grid-template-columns: repeat(3, 1fr); column-gap: 12px; row-gap: 18px; }
   .detail-head { grid-template-columns: 1fr; }
   .colophon { grid-template-columns: repeat(2, 1fr); }
 }
@@ -443,25 +426,12 @@ i { font-style: normal; }
   .grid { grid-template-columns: 1fr; gap: 40px; }
   .card, .card[data-span="5"], .card[data-span="6"], .card[data-span="7"], .card[data-span="8"] { grid-column: span 1; }
   .card-view { display: none; }
-  /* 手机：照片/视频拼贴，大中小三种尺寸错乱排布 */
-  .gallery, .videos { grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .gallery .g, .videos .v { border-radius: 12px; grid-column: span 2; }
-  /* 12个一循环：大中小混合，有的2个一行，有的3个一行 */
-  .gallery .g:nth-child(12n+1), .videos .v:nth-child(12n+1) { grid-column: span 3; }
-  .gallery .g:nth-child(12n+2), .videos .v:nth-child(12n+2) { grid-column: span 1; }
-  .gallery .g:nth-child(12n+3), .videos .v:nth-child(12n+3) { grid-column: span 2; }
-  .gallery .g:nth-child(12n+4), .videos .v:nth-child(12n+4) { grid-column: span 2; }
-  .gallery .g:nth-child(12n+5), .videos .v:nth-child(12n+5) { grid-column: span 1; }
-  .gallery .g:nth-child(12n+6), .videos .v:nth-child(12n+6) { grid-column: span 3; }
-  .gallery .g:nth-child(12n+7), .videos .v:nth-child(12n+7) { grid-column: span 2; }
-  .gallery .g:nth-child(12n+8), .videos .v:nth-child(12n+8) { grid-column: span 1; }
-  .gallery .g:nth-child(12n+9), .videos .v:nth-child(12n+9) { grid-column: span 1; }
-  .gallery .g:nth-child(12n+10), .videos .v:nth-child(12n+10) { grid-column: span 2; }
-  .gallery .g:nth-child(12n+11), .videos .v:nth-child(12n+11) { grid-column: span 2; }
-  .gallery .g:nth-child(12n+12), .videos .v:nth-child(12n+12) { grid-column: span 2; }
-  .videos .v .play::after { width: 20px; height: 20px; background: rgba(0,0,0,.38); }
-  .videos .v .play::before { border-left-width: 7px; border-top-width: 4px; border-bottom-width: 4px; transform: translateX(1px); }
-  .videos .v .dur { right: 6px; bottom: 6px; padding: 1px 6px; font-size: 9px; background: rgba(0,0,0,.45); }
+  /* 手机：照片/视频四列网格，横竖交错，对齐系统相册 */
+  .gallery, .videos { grid-template-columns: repeat(4, 1fr); column-gap: 7px; row-gap: 12px; }
+  .gallery .g, .videos .v { border-radius: 6px; }
+  .gallery .g .ph, .videos .v .ph { border-radius: 6px; }
+  .detail-body { padding-left: 10px; padding-right: 10px; }
+  .videos .v .dur { left: 6px; bottom: 6px; font-size: 10px; font-weight: 500; letter-spacing: .01em; }
   .stats { grid-template-columns: 1fr; }
   .stats { gap: 22px; }
   .colophon { grid-template-columns: 1fr; gap: 20px; }
